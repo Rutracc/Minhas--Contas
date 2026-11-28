@@ -174,6 +174,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.8</div>
 </div>
 
 <div class="det" id="det">
@@ -216,6 +217,7 @@
   <div class="cad">🔒</div>
   <h2>Minhas Contas</h2>
   <button type="button" id="tv-btn">Desbloquear</button>
+  <div class="nota" id="tv-dica">Toque em qualquer lugar da tela para usar o Face ID</div>
   <div class="nota" id="tv-msg"></div>
 </div>
 
@@ -936,17 +938,18 @@
       }});
       abrirApp();
     }catch(e){
-      $("tv-msg").textContent = automatico ? "Toque em Desbloquear para usar o "+(ehIPhone?"Face ID":"desbloqueio")+"." :
-        "Não foi possível confirmar. Toque em Desbloquear para tentar de novo.";
+      $("tv-msg").textContent = automatico ? "" : "Não foi possível confirmar. Toque na tela para tentar de novo.";
     }
   }
   function travarTela(){
     if(travaModo!=="web" || !travaLigada()) return;
     travado=true; $("tv-msg").textContent=""; $("trava").classList.add("on");
+    $("tv-dica").textContent="Toque em qualquer lugar da tela para usar "+(ehIPhone?"o Face ID":"a digital");
     setTimeout(function(){ if(travado) webDesbloquear(true); }, 300); // tenta abrir o Face ID sozinho
   }
   function abrirApp(){ travado=false; $("trava").classList.remove("on"); document.documentElement.classList.remove("travado"); }
-  $("tv-btn").onclick=function(){ webDesbloquear(false); };
+  // Toque em qualquer lugar da tela de bloqueio abre o Face ID
+  $("trava").addEventListener("click", function(){ webDesbloquear(false); });
 
   // Chamado pelo app Android depois de pedir a digital para ligar a trava
   window.travaResultado=function(ok, msg){
