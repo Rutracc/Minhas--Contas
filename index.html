@@ -89,6 +89,7 @@
 </head>
 <body>
 <div class="wrap">
+  <button type="button" id="instalar" style="display:none;width:100%;margin-bottom:12px;padding:14px;border-radius:12px;background:var(--pri);color:var(--on-pri);font-weight:800;font-size:16px">📲 Instalar app no celular</button>
   <header>
     <div class="mes">
       <button class="nav" id="m-ant" type="button" aria-label="Mês anterior">‹</button>
@@ -636,6 +637,17 @@
   // App independente: dados ficam salvos neste celular
   soLocal("Salvo neste celular ✓");
   document.body.classList.add("app");
+  // Botão de instalar (Chrome/Android)
+  var pedidoInstalar=null;
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); pedidoInstalar=e; $("instalar").style.display="block";
+  });
+  $("instalar").onclick=function(){
+    if(!pedidoInstalar) return;
+    pedidoInstalar.prompt();
+    pedidoInstalar.userChoice.then(function(){ pedidoInstalar=null; $("instalar").style.display="none"; });
+  };
+  window.addEventListener("appinstalled", function(){ $("instalar").style.display="none"; });
   if("serviceWorker" in navigator){
     window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
   }
