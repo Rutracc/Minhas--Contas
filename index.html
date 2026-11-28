@@ -926,7 +926,7 @@
     $("tr-sw").setAttribute("aria-checked", on?"true":"false");
     $("tr-n").textContent = on ? "Ligado: o app pede sua "+nome+" sempre que for aberto." : "Desligado: o app abre direto.";
   }
-  async function webDesbloquear(){
+  async function webDesbloquear(automatico){
     var id=null; try{ id=localStorage.getItem(TRAVA_WEB_KEY); }catch(e){}
     if(!id){ abrirApp(); return; }
     try{
@@ -935,14 +935,18 @@
         allowCredentials:[{type:"public-key", id:deB64(id)}]
       }});
       abrirApp();
-    }catch(e){ $("tv-msg").textContent="Não foi possível confirmar. Toque em Desbloquear para tentar de novo."; }
+    }catch(e){
+      $("tv-msg").textContent = automatico ? "Toque em Desbloquear para usar o "+(ehIPhone?"Face ID":"desbloqueio")+"." :
+        "Não foi possível confirmar. Toque em Desbloquear para tentar de novo.";
+    }
   }
   function travarTela(){
     if(travaModo!=="web" || !travaLigada()) return;
     travado=true; $("tv-msg").textContent=""; $("trava").classList.add("on");
+    setTimeout(function(){ if(travado) webDesbloquear(true); }, 300); // tenta abrir o Face ID sozinho
   }
   function abrirApp(){ travado=false; $("trava").classList.remove("on"); document.documentElement.classList.remove("travado"); }
-  $("tv-btn").onclick=webDesbloquear;
+  $("tv-btn").onclick=function(){ webDesbloquear(false); };
 
   // Chamado pelo app Android depois de pedir a digital para ligar a trava
   window.travaResultado=function(ok, msg){
@@ -990,10 +994,7 @@
     }
     if(travaModo!=="web") document.documentElement.classList.remove("travado");
     renderTrava();
-    if(travaModo==="web" && travaLigada()){
-      travarTela();
-      if(!ehIPhone) webDesbloquear(); // no iPhone precisa tocar no botão
-    }
+    if(travaModo==="web" && travaLigada()) travarTela();
   })();
 
   // ---------- Carregar ----------
