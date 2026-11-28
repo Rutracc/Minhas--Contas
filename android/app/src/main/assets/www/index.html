@@ -544,6 +544,7 @@
   $("ov").addEventListener("click", function(e){ if(e.target===$("ov")) fechar(); });
   $("e-ok").onclick=function(){
     if(modo==="limpar"){ mesAtual().itens=[]; fechar(); commit(); return; }
+    if(modo==="restaurar"){ var bt=backupPendente; backupPendente=null; fechar(); if(bt) aplicarDados(bt); return; }
     if(modo==="ir"){ fechar(); fecharDetalhes(false); if(destino&&state.meses[destino]) state.atual=destino; commit(); return; }
     if(modo==="criar"){ var nk=gerarSeguinte(state.atual)||chaveSeguinte(state.atual); fechar(); state.atual=nk; commit(); return; }
     if(!editando) return;
@@ -611,9 +612,12 @@
     if(aplicarDados(t)) $("ov-bk").classList.remove("on");
   };
   $("bk-baixar").onclick=function(){
-    if(window.Android && Android.compartilhar){
-      Android.compartilhar(dadosTexto());
-      msgBk("Escolha onde guardar o backup (Drive, WhatsApp, e-mail…)."); return;
+    if(window.Android && Android.salvarBackup){
+      var r=Android.salvarBackup(dadosTexto());
+      if(r==="ok") msgBk("Backup salvo em Download/MinhasContas-backup.json ✓ (substituiu o anterior)");
+      else if(r==="permissao") msgBk("Permita o acesso aos arquivos e toque em \"Salvar backup\" de novo.");
+      else msgBk("Não consegui salvar o backup: "+r);
+      return;
     }
     var blob=new Blob([dadosTexto()],{type:"application/json"});
     var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
@@ -622,6 +626,17 @@
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     msgBk("Backup salvo na pasta Downloads ✓");
   };
+  var backupPendente=null;
+  document.querySelector(".bk-l").addEventListener("click", function(e){
+    if(!(window.Android && Android.lerBackup)) return;
+    var t=Android.lerBackup();
+    if(t==="permissao"){ e.preventDefault(); msgBk("Permita o acesso aos arquivos e toque em \"Restaurar backup\" de novo."); return; }
+    if(!t) return; // não achou o arquivo: abre a escolha de arquivo
+    e.preventDefault();
+    backupPendente=t; modo="restaurar"; editando=null;
+    abrirSheet("Restaurar o backup da pasta Download?", false, false, "Restaurar", false);
+    $("e-nota").textContent="As contas que estão no app agora serão trocadas pelas do arquivo MinhasContas-backup.json.";
+  });
   $("bk-arq").addEventListener("change", function(){
     var f=this.files&&this.files[0]; if(!f) return;
     var r=new FileReader(); r.onload=function(){ aplicarDados(String(r.result||"")); }; r.readAsText(f);

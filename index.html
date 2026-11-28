@@ -615,7 +615,7 @@
   $("bk-baixar").onclick=function(){
     var blob=new Blob([dadosTexto()],{type:"application/json"});
     var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
-    var d=new Date(); a.download="contas-backup-"+d.toISOString().slice(0,10)+".json";
+    a.download="MinhasContas-backup.json";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     msgBk("Backup salvo na pasta Downloads ✓");
