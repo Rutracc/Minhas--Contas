@@ -165,7 +165,7 @@
       <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
     </div>
     <div class="status" id="tr-msg"></div>
-    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.11</div>
+    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.12</div>
   </div>
 
   <div class="bk">
@@ -175,7 +175,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.11</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.12</div>
 </div>
 
 <div class="det" id="det">
@@ -907,7 +907,9 @@
   setInterval(function(){ if(document.visibilityState==="visible") sincronizar(); }, 30000);
 
   // ---------- Trava por digital / Face ID ----------
-  var TRAVA_WEB_KEY="minhas-contas-trava-web";
+  var TRAVA_WEB_KEY="minhas-contas-trava-web";   // trava ligada (guarda a chave usada)
+  var TRAVA_ID_KEY="minhas-contas-trava-id";     // última chave criada (continua guardada ao desligar)
+  var proximoCriar=false;
   var travaModo="";            // "android" (APK), "web" (iPhone/Chrome) ou "" (sem suporte)
   var saiuEm=0, travado=false;
   var ehIPhone=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
@@ -939,6 +941,7 @@
         challenge:aleatorio(32), timeout:60000, userVerification:"required",
         allowCredentials:[{type:"public-key", id:deB64(id)}]
       }});
+      try{ localStorage.setItem(TRAVA_ID_KEY, id); }catch(e){}
       abrirApp();
     }catch(e){
       $("tv-msg").textContent = automatico ? "" : "Não foi possível confirmar. Toque na tela para tentar de novo.";
@@ -969,31 +972,50 @@
     }
     if(travaModo==="web"){
       if(on){ try{ localStorage.removeItem(TRAVA_WEB_KEY); }catch(e){} trMsg("Trava desligada."); renderTrava(); return; }
-      trMsg("Abrindo o "+(ehIPhone?"Face ID":"desbloqueio")+"… (na janela do iPhone, toque em Continuar)");
+      var nomeBio = ehIPhone ? "Face ID" : "desbloqueio";
+      var idSalvo=null; try{ idSalvo=localStorage.getItem(TRAVA_ID_KEY); }catch(e){}
+      var criar = proximoCriar;
+      trMsg("Abrindo o "+nomeBio+"…"+(ehIPhone?" (se aparecer uma janela, toque em Continuar)":""));
       var sinal=novoSinal(), esperando=true;
       var limite=setTimeout(function(){
         if(!esperando) return;
         try{ if(pedidoWA) pedidoWA.abort(); }catch(e){}
-        trMsg("O iPhone não abriu o Face ID. Feche o app de vez (arraste para cima), abra de novo e toque na chave outra vez.");
+        if(!criar) proximoCriar=true;
+        trMsg(criar ? "O iPhone não abriu o "+nomeBio+". Feche o app de vez, abra de novo e toque na chave outra vez."
+                    : "Não encontrei sua chave do "+nomeBio+". Toque na chave de novo para criar uma nova.");
       }, 12000);
       try{
-        var cred=await navigator.credentials.create({signal:sinal, publicKey:{
-          challenge:aleatorio(32),
-          rp:{name:"Minhas Contas"},
-          user:{id:aleatorio(16), name:"Minhas Contas", displayName:"Minhas Contas"},
-          pubKeyCredParams:[{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
-          authenticatorSelection:{authenticatorAttachment:"platform", userVerification:"required", residentKey:"discouraged"},
-          timeout:60000, attestation:"none"
-        }});
-        esperando=false; clearTimeout(limite);
-        localStorage.setItem(TRAVA_WEB_KEY, b64(cred.rawId));
+        var cred;
+        if(!criar){
+          // Usa a chave que já existe no celular (não precisa criar outra)
+          var pk={challenge:aleatorio(32), timeout:60000, userVerification:"required"};
+          if(idSalvo) pk.allowCredentials=[{type:"public-key", id:deB64(idSalvo)}];
+          cred=await navigator.credentials.get({signal:sinal, publicKey:pk});
+        } else {
+          cred=await navigator.credentials.create({signal:sinal, publicKey:{
+            challenge:aleatorio(32),
+            rp:{name:"Minhas Contas"},
+            user:{id:aleatorio(16), name:"Minhas Contas", displayName:"Minhas Contas"},
+            pubKeyCredParams:[{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
+            authenticatorSelection:{authenticatorAttachment:"platform", userVerification:"required", residentKey:"preferred"},
+            timeout:60000, attestation:"none"
+          }});
+        }
+        esperando=false; clearTimeout(limite); proximoCriar=false;
+        var id=b64(cred.rawId);
+        localStorage.setItem(TRAVA_WEB_KEY, id); localStorage.setItem(TRAVA_ID_KEY, id);
         trMsg("Pronto: o app vai pedir "+(ehIPhone?"Face ID / Touch ID":"sua digital")+" ao abrir ✓");
       }catch(e){
         esperando=false; clearTimeout(limite);
         var nome=(e&&e.name)||"";
         if(nome==="AbortError"){ renderTrava(); return; }
-        trMsg(nome==="NotAllowedError" ? "A trava não foi ligada (cancelado ou não autorizado). Toque na chave de novo e, na janela do iPhone, toque em Continuar." :
-          "A trava não foi ligada ("+nome+": "+((e&&e.message)||"")+"). Me mande um print desta mensagem.");
+        if(!criar){
+          proximoCriar=true;
+          trMsg("Não encontrei sua chave do "+nomeBio+" (ou foi cancelado). Toque na chave de novo para criar uma nova.");
+        } else {
+          trMsg(nome==="NotAllowedError" ? "A trava não foi ligada (cancelado ou não autorizado). Toque na chave de novo e, na janela do iPhone, toque em Continuar." :
+            "A trava não foi ligada ("+nome+": "+((e&&e.message)||"")+"). Me mande um print desta mensagem.");
+        }
       }
       renderTrava();
     }
