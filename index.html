@@ -174,7 +174,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.9</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.10</div>
 </div>
 
 <div class="det" id="det">
@@ -913,6 +913,8 @@
   function trMsg(t){ $("tr-msg").textContent=t||""; }
   function b64(buf){ var s="", a=new Uint8Array(buf); for(var i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); }
   function deB64(t){ var s=atob(t), a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+  var pedidoWA=null;
+  function novoSinal(){ try{ if(pedidoWA) pedidoWA.abort(); }catch(e){} pedidoWA=("AbortController" in window)?new AbortController():null; return pedidoWA?pedidoWA.signal:undefined; }
   function aleatorio(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return a; }
   function travaLigada(){
     if(travaModo==="android") return !!Android.travaAtiva();
@@ -932,7 +934,7 @@
     var id=null; try{ id=localStorage.getItem(TRAVA_WEB_KEY); }catch(e){}
     if(!id){ abrirApp(); return; }
     try{
-      await navigator.credentials.get({publicKey:{
+      await navigator.credentials.get({signal:novoSinal(), publicKey:{
         challenge:aleatorio(32), timeout:60000, userVerification:"required",
         allowCredentials:[{type:"public-key", id:deB64(id)}]
       }});
@@ -945,7 +947,7 @@
     if(travaModo!=="web" || !travaLigada()) return;
     travado=true; $("tv-msg").textContent=""; $("trava").classList.add("on");
     $("tv-dica").textContent="Toque em qualquer lugar da tela para usar "+(ehIPhone?"o Face ID":"a digital");
-    setTimeout(function(){ if(travado) webDesbloquear(true); }, 300); // tenta abrir o Face ID sozinho
+    if(!ehIPhone) setTimeout(function(){ if(travado) webDesbloquear(true); }, 300); // Android/Chrome: abre sozinho
   }
   function abrirApp(){ travado=false; $("trava").classList.remove("on"); document.documentElement.classList.remove("travado"); }
   // Toque em qualquer lugar da tela de bloqueio abre o Face ID
@@ -967,7 +969,7 @@
     if(travaModo==="web"){
       if(on){ try{ localStorage.removeItem(TRAVA_WEB_KEY); }catch(e){} trMsg("Trava desligada."); renderTrava(); return; }
       try{
-        var cred=await navigator.credentials.create({publicKey:{
+        var cred=await navigator.credentials.create({signal:novoSinal(), publicKey:{
           challenge:aleatorio(32),
           rp:{name:"Minhas Contas"},
           user:{id:aleatorio(16), name:"Minhas Contas", displayName:"Minhas Contas"},
@@ -978,7 +980,9 @@
         localStorage.setItem(TRAVA_WEB_KEY, b64(cred.rawId));
         trMsg("Pronto: o app vai pedir "+(ehIPhone?"Face ID / Touch ID":"sua digital")+" ao abrir ✓");
       }catch(e){
-        trMsg("A trava não foi ligada. Confira se o celular tem "+(ehIPhone?"Face ID ou Touch ID":"digital")+" cadastrado e tente de novo.");
+        var nome=(e&&e.name)||"";
+        trMsg(nome==="NotAllowedError" ? "A trava não foi ligada (cancelado ou não autorizado). Toque na chave de novo e, na janela do iPhone, toque em Continuar." :
+          "A trava não foi ligada ("+nome+": "+((e&&e.message)||"")+"). Me mande um print desta mensagem.");
       }
       renderTrava();
     }
