@@ -72,6 +72,7 @@
   .bk{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
   .bk button,.bk-l{background:transparent;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
   .so-app{display:none}
+  #sync-banner{width:100%;margin-bottom:12px;padding:12px;border-radius:12px;background:transparent;color:var(--pri);border:1px solid var(--pri);font-weight:700;font-size:14px}
   body.app .so-app{display:inline-block}
   .voltar{background:transparent;color:inherit;font-weight:700;padding:4px 0;font-size:15px;opacity:.95}
   .det h2{margin:8px 0 0;font-size:20px;overflow-wrap:anywhere}
@@ -96,6 +97,7 @@
   <div id="dica-ios" style="display:none;border:1px solid var(--pri);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.45">
     📲 <b>Instalar no iPhone:</b> toque em <b>Compartilhar</b> (o quadrado com a seta ↑ na barra do Safari) e depois em <b>Adicionar à Tela de Início</b>.
   </div>
+  <button type="button" id="sync-banner" style="display:none">☁️ Ative a sincronização entre celulares ›</button>
   <header>
     <div class="mes">
       <button class="nav" id="m-ant" type="button" aria-label="Mês anterior">‹</button>
@@ -121,6 +123,31 @@
     <ul id="lista"></ul>
   </div>
   <div class="status" id="status">Carregando…</div>
+  <div class="card" id="sync" style="margin-top:14px">
+    <div class="h"><span>☁️ Sincronizar entre celulares</span></div>
+    <div id="sync-off">
+      <div class="nota" style="margin:0 2px 10px">Entre com e-mail e senha. Use o mesmo login no Android e no iPhone para ver as mesmas contas nos dois.</div>
+      <div style="display:grid;gap:8px">
+        <input class="f" id="s-email" type="email" placeholder="E-mail" autocomplete="email" autocapitalize="off">
+        <input class="f" id="s-senha" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password">
+      </div>
+      <div class="btns" style="margin-top:8px">
+        <button class="b-sec" id="s-criar" type="button">Criar conta</button>
+        <button class="b-ok" id="s-entrar" type="button">Entrar</button>
+      </div>
+      <button class="link" id="s-esqueci" type="button" style="color:var(--mute);margin-top:6px">Esqueci a senha</button>
+    </div>
+    <div id="sync-on" style="display:none">
+      <div style="overflow-wrap:anywhere">Conectado como <b id="s-quem"></b></div>
+      <div class="nota" id="s-info" style="margin:4px 2px 10px"></div>
+      <div class="btns">
+        <button class="b-sec" id="s-sair" type="button">Sair</button>
+        <button class="b-ok" id="s-agora" type="button">Sincronizar agora</button>
+      </div>
+    </div>
+    <div class="status" id="s-msg"></div>
+  </div>
+
   <div class="bk">
     <button type="button" id="bk-copiar">Copiar meus dados</button>
     <button type="button" id="bk-colar">Colar dados</button>
@@ -162,6 +189,17 @@
     <div class="card">
       <div class="h"><span id="d-qtdtxt">Itens</span></div>
       <ul id="d-lista"></ul>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="ov-sync">
+  <div class="sheet">
+    <h3>Quais contas você quer manter?</h3>
+    <div class="nota" id="sc-nota" style="margin:0 2px 12px"></div>
+    <div class="btns" style="flex-direction:column">
+      <button class="b-ok" id="sc-nuvem" type="button">Usar as contas da nuvem</button>
+      <button class="b-sec" id="sc-local" type="button">Usar as contas deste celular</button>
     </div>
   </div>
 </div>
@@ -466,14 +504,10 @@
     commit();
   }
 
-  function commit(){
+  function commit(origem){
+    if(origem!=="remoto"){ state.atualizado=Date.now(); agendarEnvio(); }
     render();
-    var snap = JSON.parse(JSON.stringify(state));
-    try{ localStorage.setItem(LS_KEY, JSON.stringify(snap)); }catch(e){}
-    if(!ref){ return; }
-    saving = saving.then(function(){ return ref.set(snap); })
-      .then(function(){ setStatus("Salvo ✓"); })
-      .catch(function(e){ setStatus("Não consegui salvar online — ficou salvo só neste aparelho."); });
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
   }
 
   // Formulário principal
@@ -553,6 +587,7 @@
   $("ov").addEventListener("click", function(e){ if(e.target===$("ov")) fechar(); });
   $("e-ok").onclick=function(){
     if(modo==="limpar"){ mesAtual().itens=[]; fechar(); commit(); return; }
+    if(modo==="restaurar"){ var bt=backupPendente; backupPendente=null; fechar(); if(bt) aplicarDados(bt); return; }
     if(modo==="ir"){ fechar(); fecharDetalhes(false); if(destino&&state.meses[destino]) state.atual=destino; commit(); return; }
     if(modo==="criar"){ var nk=gerarSeguinte(state.atual)||chaveSeguinte(state.atual); fechar(); state.atual=nk; commit(); return; }
     if(!editando) return;
@@ -603,6 +638,7 @@
   }
   $("bk-copiar").onclick=function(){
     var t=dadosTexto();
+    if(window.Android && Android.copiar){ Android.copiar(t); msgBk("Dados copiados ✓"); return; }
     try{
       navigator.clipboard.writeText(t).then(function(){ msgBk("Dados copiados ✓ Agora cole no app com \"Colar dados\"."); },
         function(){ mostrarTexto(t); });
@@ -619,6 +655,13 @@
     if(aplicarDados(t)) $("ov-bk").classList.remove("on");
   };
   $("bk-baixar").onclick=function(){
+    if(window.Android && Android.salvarBackup){
+      var r=Android.salvarBackup(dadosTexto());
+      if(r==="ok") msgBk("Backup salvo em Download/MinhasContas-backup.json ✓ (substituiu o anterior)");
+      else if(r==="permissao") msgBk("Permita o acesso aos arquivos e toque em \"Salvar backup\" de novo.");
+      else msgBk("Não consegui salvar o backup: "+r);
+      return;
+    }
     var blob=new Blob([dadosTexto()],{type:"application/json"});
     var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
     a.download="MinhasContas-backup.json";
@@ -626,11 +669,213 @@
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     msgBk("Backup salvo na pasta Downloads ✓");
   };
+  var backupPendente=null;
+  document.querySelector(".bk-l").addEventListener("click", function(e){
+    if(!(window.Android && Android.lerBackup)) return;
+    var t=Android.lerBackup();
+    if(t==="permissao"){ e.preventDefault(); msgBk("Permita o acesso aos arquivos e toque em \"Restaurar backup\" de novo."); return; }
+    if(!t) return; // não achou o arquivo: abre a escolha de arquivo
+    e.preventDefault();
+    backupPendente=t; modo="restaurar"; editando=null;
+    abrirSheet("Restaurar o backup da pasta Download?", false, false, "Restaurar", false);
+    $("e-nota").textContent="As contas que estão no app agora serão trocadas pelas do arquivo MinhasContas-backup.json.";
+  });
   $("bk-arq").addEventListener("change", function(){
     var f=this.files&&this.files[0]; if(!f) return;
     var r=new FileReader(); r.onload=function(){ aplicarDados(String(r.result||"")); }; r.readAsText(f);
     this.value="";
   });
+
+  // ---------- Sincronização (Firebase) ----------
+  var FB = {
+    apiKey: "AIzaSyDN0F61WWNDioMd8ecxPSIF9lvv_rrlTTs",
+    projectId: "minhas-contas-163dd"
+  };
+  var AUTH_KEY="minhas-contas-auth", FLAG_KEY="minhas-contas-sync-uid";
+  var auth=null;
+  try{ auth=JSON.parse(localStorage.getItem(AUTH_KEY)||"null"); }catch(e){}
+  var sincronizando=false, pendente=false, timerEnvio=null, ultimaSync=0, nuvemConflito=null;
+
+  function salvarAuth(){ try{ if(auth) localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); else localStorage.removeItem(AUTH_KEY); }catch(e){} }
+  function marcado(){ try{ return !!auth && localStorage.getItem(FLAG_KEY)===auth.uid; }catch(e){ return false; } }
+  function marcar(){ try{ localStorage.setItem(FLAG_KEY, auth.uid); }catch(e){} }
+  function syncMsg(t){ $("s-msg").textContent=t||""; }
+  function hora(ms){ var d=new Date(ms); return (d.getHours()<10?"0":"")+d.getHours()+":"+(d.getMinutes()<10?"0":"")+d.getMinutes(); }
+  function temItens(s){ return !!(s && s.meses && Object.keys(s.meses).some(function(k){ return s.meses[k].itens && s.meses[k].itens.length; })); }
+
+  function erroTxt(m){
+    m=String(m||"");
+    if(/EMAIL_EXISTS/.test(m)) return "Esse e-mail já tem conta. Toque em Entrar.";
+    if(/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(m)) return "E-mail ou senha incorretos.";
+    if(/WEAK_PASSWORD/.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+    if(/INVALID_EMAIL|MISSING_EMAIL/.test(m)) return "Digite um e-mail válido.";
+    if(/MISSING_PASSWORD/.test(m)) return "Digite a senha.";
+    if(/OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND|ADMIN_ONLY/.test(m)) return "O login por e-mail ainda não está ativado no Firebase (Authentication → E-mail/senha).";
+    if(/TOO_MANY_ATTEMPTS/.test(m)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+    if(/SEM_BANCO/.test(m)) return "O banco de dados (Firestore) ainda não foi criado no Firebase.";
+    if(/PERMISSION_DENIED/.test(m)) return "O Firebase recusou o acesso. Confira as regras do Firestore.";
+    if(/expirou/.test(m)) return m;
+    if(/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return "Sem internet agora. Tudo fica salvo no celular e sincroniza quando a conexão voltar.";
+    return "Erro ao sincronizar: "+m;
+  }
+
+  async function chamarAuth(metodo, corpo){
+    var r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:"+metodo+"?key="+FB.apiKey,
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(corpo)});
+    var j=await r.json().catch(function(){return {};});
+    if(!r.ok) throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+    return j;
+  }
+  function guardarSessao(j, email){
+    auth={ uid:j.localId||j.user_id, email:email||j.email||(auth&&auth.email)||"",
+      token:j.idToken||j.id_token, refresh:j.refreshToken||j.refresh_token,
+      expira:Date.now()+((+(j.expiresIn||j.expires_in)||3600)-120)*1000 };
+    salvarAuth();
+  }
+  async function tokenValido(){
+    if(!auth) throw new Error("SEM_LOGIN");
+    if(Date.now()<auth.expira && auth.token) return auth.token;
+    var r=await fetch("https://securetoken.googleapis.com/v1/token?key="+FB.apiKey,
+      {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"},
+       body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(auth.refresh)});
+    var j=await r.json().catch(function(){return {};});
+    if(!r.ok){
+      var m=(j.error&&j.error.message)||("HTTP "+r.status);
+      if(/TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN/.test(m)){ auth=null; salvarAuth(); renderSync(); m="Sua sessão expirou. Entre de novo."; }
+      throw new Error(m);
+    }
+    guardarSessao(j, auth.email); return auth.token;
+  }
+  function docUrl(){ return "https://firestore.googleapis.com/v1/projects/"+FB.projectId+"/databases/(default)/documents/usuarios/"+encodeURIComponent(auth.uid); }
+  async function lerNuvem(){
+    var t=await tokenValido();
+    var r=await fetch(docUrl(), {headers:{Authorization:"Bearer "+t}});
+    var j=await r.json().catch(function(){return {};});
+    var msg=(j.error&&j.error.message)||"";
+    if(r.status===404){
+      if(/database/i.test(msg) && !/Document/i.test(msg)) throw new Error("SEM_BANCO");
+      return null;
+    }
+    if(!r.ok) throw new Error((j.error&&(j.error.status||msg))||("HTTP "+r.status));
+    var f=j.fields||{}, dados=null;
+    try{ dados=normalizar(JSON.parse((f.dados&&f.dados.stringValue)||"null")); }catch(e){}
+    return { atualizado:+((f.atualizado&&f.atualizado.integerValue)||0), dados:dados };
+  }
+  async function gravarNuvem(){
+    var t=await tokenValido();
+    if(!state.atualizado) state.atualizado=Date.now();
+    var corpo={fields:{
+      dados:{stringValue:JSON.stringify(state)},
+      atualizado:{integerValue:String(state.atualizado)},
+      email:{stringValue:auth.email||""}
+    }};
+    var r=await fetch(docUrl(), {method:"PATCH", headers:{Authorization:"Bearer "+t, "Content-Type":"application/json"}, body:JSON.stringify(corpo)});
+    if(!r.ok){
+      var j=await r.json().catch(function(){return {};});
+      var msg=(j.error&&j.error.message)||"";
+      var m=(j.error&&(j.error.status||msg))||("HTTP "+r.status);
+      if(r.status===404 && /database/i.test(msg)) m="SEM_BANCO";
+      throw new Error(m);
+    }
+  }
+  function usarNuvem(n){
+    var at=state.atual; var o=n.dados; o.atualizado=n.atualizado;
+    state=o; if(state.meses[at]) state.atual=at;
+    abertaId=null; $("det").classList.remove("on");
+    commit("remoto");
+  }
+
+  // Primeira vez neste celular com esse login: se os dois lados têm contas, pergunta qual manter
+  async function primeiraSync(){
+    var n=await lerNuvem();
+    var nuvemTem=!!(n && temItens(n.dados)), localTem=temItens(state);
+    if(nuvemTem && localTem){
+      nuvemConflito=n;
+      $("sc-nota").textContent="Este celular e a sua conta na nuvem já têm contas lançadas. Escolha qual lista vai valer nos dois aparelhos (a outra será substituída). Se quiser garantir, toque antes em \"Salvar backup\".";
+      $("ov-sync").classList.add("on");
+      return false;
+    }
+    marcar();
+    if(nuvemTem) usarNuvem(n);
+    else if(localTem){ state.atualizado=state.atualizado||Date.now(); await gravarNuvem(); }
+    return true;
+  }
+  $("sc-nuvem").onclick=function(){
+    $("ov-sync").classList.remove("on"); if(!nuvemConflito||!auth) return;
+    marcar(); var n=nuvemConflito; nuvemConflito=null; usarNuvem(n);
+    ultimaSync=Date.now(); syncMsg("Pronto: usando as contas da nuvem ✓"); renderSync();
+  };
+  $("sc-local").onclick=async function(){
+    $("ov-sync").classList.remove("on"); if(!auth) return;
+    marcar(); nuvemConflito=null; state.atualizado=Date.now();
+    try{ await gravarNuvem(); ultimaSync=Date.now(); syncMsg("Pronto: as contas deste celular foram para a nuvem ✓"); }
+    catch(e){ syncMsg(erroTxt(e.message)); }
+    renderSync();
+  };
+
+  async function sincronizar(){
+    if(!auth || nuvemConflito) return;
+    if(sincronizando){ pendente=true; return; }
+    sincronizando=true; renderSync();
+    try{
+      var ok=true;
+      if(!marcado()) ok=await primeiraSync();
+      else {
+        var n=await lerNuvem(), local=state.atualizado||0;
+        if(n && n.dados && n.atualizado>local) usarNuvem(n);
+        else if(!n || !n.dados || local>n.atualizado) await gravarNuvem();
+      }
+      if(ok){ ultimaSync=Date.now(); syncMsg(""); }
+    }catch(e){ syncMsg(erroTxt(e.message)); }
+    sincronizando=false; renderSync();
+    if(pendente){ pendente=false; sincronizar(); }
+  }
+  function agendarEnvio(){
+    if(!auth) return;
+    clearTimeout(timerEnvio); timerEnvio=setTimeout(sincronizar, 1500);
+  }
+  function renderSync(){
+    var on=!!auth;
+    $("sync-off").style.display=on?"none":"block";
+    $("sync-on").style.display=on?"block":"none";
+    $("sync-banner").style.display=on?"none":"block";
+    if(on){
+      $("s-quem").textContent=auth.email;
+      $("s-info").textContent = sincronizando ? "Sincronizando…" :
+        (ultimaSync ? "Última sincronização: "+hora(ultimaSync)+". As mudanças vão sozinhas para o outro celular." : "Aguardando sincronizar…");
+      setStatus(ultimaSync ? "☁️ Sincronizado às "+hora(ultimaSync) : "Salvo neste celular ✓");
+    } else {
+      setStatus("Salvo neste celular ✓");
+    }
+  }
+  async function entrar(criar){
+    var email=$("s-email").value.trim(), senha=$("s-senha").value;
+    if(!email){ syncMsg("Digite seu e-mail."); return; }
+    if(!senha){ syncMsg("Digite a senha."); return; }
+    syncMsg(criar?"Criando conta…":"Entrando…");
+    try{
+      var j=await chamarAuth(criar?"signUp":"signInWithPassword", {email:email, password:senha, returnSecureToken:true});
+      guardarSessao(j, email); $("s-senha").value="";
+      syncMsg(""); renderSync(); await sincronizar();
+    }catch(e){ syncMsg(erroTxt(e.message)); }
+  }
+  $("s-entrar").onclick=function(){ entrar(false); };
+  $("s-criar").onclick=function(){ entrar(true); };
+  $("s-esqueci").onclick=async function(){
+    var email=$("s-email").value.trim();
+    if(!email){ syncMsg("Digite seu e-mail acima e toque em \"Esqueci a senha\" de novo."); return; }
+    try{ await chamarAuth("sendOobCode", {requestType:"PASSWORD_RESET", email:email}); syncMsg("Enviamos um e-mail para criar uma nova senha. Veja também a caixa de spam."); }
+    catch(e){ syncMsg(erroTxt(e.message)); }
+  };
+  $("s-sair").onclick=function(){
+    auth=null; salvarAuth(); try{ localStorage.removeItem(FLAG_KEY); }catch(e){}
+    ultimaSync=0; syncMsg("Você saiu. As contas continuam salvas neste celular."); renderSync();
+  };
+  $("s-agora").onclick=function(){ sincronizar(); };
+  $("sync-banner").onclick=function(){ $("sync").scrollIntoView({behavior:"smooth"}); setTimeout(function(){ $("s-email").focus(); }, 400); };
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") sincronizar(); });
+  window.addEventListener("online", function(){ sincronizar(); });
+  setInterval(function(){ if(document.visibilityState==="visible") sincronizar(); }, 30000);
 
   // ---------- Carregar ----------
   try{
@@ -642,6 +887,8 @@
   function soLocal(msg){ loaded=true; setStatus(msg); render(); }
   // App independente: dados ficam salvos neste celular
   soLocal("Salvo neste celular ✓");
+  renderSync();
+  if(auth) sincronizar();
   document.body.classList.add("app");
   // iPhone/iPad no Safari: mostra como instalar
   var ehIOS=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
@@ -658,7 +905,7 @@
     pedidoInstalar.userChoice.then(function(){ pedidoInstalar=null; $("instalar").style.display="none"; });
   };
   window.addEventListener("appinstalled", function(){ $("instalar").style.display="none"; });
-  if("serviceWorker" in navigator){
+  if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
     window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
   }
 })();

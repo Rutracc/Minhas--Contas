@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);      // guarda as contas no celular
         s.setAllowFileAccess(true);
+        s.setAllowUniversalAccessFromFileURLs(true); // permite falar com o Firebase (sincronização)
         s.setTextZoom(100);
 
         web.setWebViewClient(new WebViewClient());
