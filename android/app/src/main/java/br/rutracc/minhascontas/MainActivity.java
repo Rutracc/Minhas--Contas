@@ -56,6 +56,9 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowUniversalAccessFromFileURLs(true); // permite falar com o Firebase (sincronização)
         s.setTextZoom(100);
+        s.setSupportZoom(false);           // sem zoom
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
 
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient() {
