@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Minhas Contas</title>
+<script>try{if(localStorage.getItem("minhas-contas-trava-web"))document.documentElement.classList.add("travado")}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -72,6 +73,15 @@
   .bk{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
   .bk button,.bk-l{background:transparent;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
   .so-app{display:none}
+  .trava{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+  .trava.on,html.travado .trava{display:flex}
+  .trava .cad{font-size:56px}
+  .trava h2{margin:0;font-size:22px}
+  .trava button{background:var(--pri);color:var(--on-pri);font-weight:800;padding:14px 26px;border-radius:12px;font-size:16px}
+  .sw{width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none;padding:0}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+  .sw[aria-checked="true"]{background:var(--pri)}
+  .sw[aria-checked="true"]::after{left:25px;background:#000}
   #sync-banner{width:100%;margin-bottom:12px;padding:12px;border-radius:12px;background:transparent;color:var(--pri);border:1px solid var(--pri);font-weight:700;font-size:14px}
   body.app .so-app{display:inline-block}
   .voltar{background:transparent;color:inherit;font-weight:700;padding:4px 0;font-size:15px;opacity:.95}
@@ -148,6 +158,15 @@
     <div class="status" id="s-msg"></div>
   </div>
 
+  <div class="card" id="seg" style="display:none">
+    <div class="h"><span>🔒 Segurança</span></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="flex:1;min-width:0"><b id="tr-t">Pedir digital ao abrir o app</b><div class="nota" id="tr-n" style="margin:2px 0 0"></div></div>
+      <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
+    </div>
+    <div class="status" id="tr-msg"></div>
+  </div>
+
   <div class="bk">
     <button type="button" id="bk-copiar">Copiar meus dados</button>
     <button type="button" id="bk-colar">Colar dados</button>
@@ -191,6 +210,13 @@
       <ul id="d-lista"></ul>
     </div>
   </div>
+</div>
+
+<div class="trava" id="trava">
+  <div class="cad">🔒</div>
+  <h2>Minhas Contas</h2>
+  <button type="button" id="tv-btn">Desbloquear</button>
+  <div class="nota" id="tv-msg"></div>
 </div>
 
 <div class="ov" id="ov-sync">
@@ -876,6 +902,99 @@
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") sincronizar(); });
   window.addEventListener("online", function(){ sincronizar(); });
   setInterval(function(){ if(document.visibilityState==="visible") sincronizar(); }, 30000);
+
+  // ---------- Trava por digital / Face ID ----------
+  var TRAVA_WEB_KEY="minhas-contas-trava-web";
+  var travaModo="";            // "android" (APK), "web" (iPhone/Chrome) ou "" (sem suporte)
+  var saiuEm=0, travado=false;
+  var ehIPhone=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  function trMsg(t){ $("tr-msg").textContent=t||""; }
+  function b64(buf){ var s="", a=new Uint8Array(buf); for(var i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); }
+  function deB64(t){ var s=atob(t), a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+  function aleatorio(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return a; }
+  function travaLigada(){
+    if(travaModo==="android") return !!Android.travaAtiva();
+    if(travaModo==="web"){ try{ return !!localStorage.getItem(TRAVA_WEB_KEY); }catch(e){ return false; } }
+    return false;
+  }
+  function renderTrava(){
+    if(!travaModo){ $("seg").style.display="none"; return; }
+    $("seg").style.display="block";
+    var nome = travaModo==="web" && ehIPhone ? "Face ID / Touch ID" : "digital";
+    $("tr-t").textContent="Pedir "+nome+" ao abrir o app";
+    var on=travaLigada();
+    $("tr-sw").setAttribute("aria-checked", on?"true":"false");
+    $("tr-n").textContent = on ? "Ligado: o app pede sua "+nome+" sempre que for aberto." : "Desligado: o app abre direto.";
+  }
+  async function webDesbloquear(){
+    var id=null; try{ id=localStorage.getItem(TRAVA_WEB_KEY); }catch(e){}
+    if(!id){ abrirApp(); return; }
+    try{
+      await navigator.credentials.get({publicKey:{
+        challenge:aleatorio(32), timeout:60000, userVerification:"required",
+        allowCredentials:[{type:"public-key", id:deB64(id)}]
+      }});
+      abrirApp();
+    }catch(e){ $("tv-msg").textContent="Não foi possível confirmar. Toque em Desbloquear para tentar de novo."; }
+  }
+  function travarTela(){
+    if(travaModo!=="web" || !travaLigada()) return;
+    travado=true; $("tv-msg").textContent=""; $("trava").classList.add("on");
+  }
+  function abrirApp(){ travado=false; $("trava").classList.remove("on"); document.documentElement.classList.remove("travado"); }
+  $("tv-btn").onclick=webDesbloquear;
+
+  // Chamado pelo app Android depois de pedir a digital para ligar a trava
+  window.travaResultado=function(ok, msg){
+    trMsg(ok ? "Pronto: o app vai pedir sua digital ao abrir ✓" : "A trava não foi ligada"+(msg?": "+msg:"."));
+    renderTrava();
+  };
+  $("tr-sw").onclick=async function(){
+    trMsg("");
+    var on=travaLigada();
+    if(travaModo==="android"){
+      if(on){ Android.desativarTrava(); trMsg("Trava desligada."); renderTrava(); }
+      else Android.ativarTrava(); // a resposta chega em travaResultado
+      return;
+    }
+    if(travaModo==="web"){
+      if(on){ try{ localStorage.removeItem(TRAVA_WEB_KEY); }catch(e){} trMsg("Trava desligada."); renderTrava(); return; }
+      try{
+        var cred=await navigator.credentials.create({publicKey:{
+          challenge:aleatorio(32),
+          rp:{name:"Minhas Contas"},
+          user:{id:aleatorio(16), name:"Minhas Contas", displayName:"Minhas Contas"},
+          pubKeyCredParams:[{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
+          authenticatorSelection:{authenticatorAttachment:"platform", userVerification:"required", residentKey:"discouraged"},
+          timeout:60000, attestation:"none"
+        }});
+        localStorage.setItem(TRAVA_WEB_KEY, b64(cred.rawId));
+        trMsg("Pronto: o app vai pedir "+(ehIPhone?"Face ID / Touch ID":"sua digital")+" ao abrir ✓");
+      }catch(e){
+        trMsg("A trava não foi ligada. Confira se o celular tem "+(ehIPhone?"Face ID ou Touch ID":"digital")+" cadastrado e tente de novo.");
+      }
+      renderTrava();
+    }
+  };
+  // Ao voltar para o app depois de mais de 1 minuto fora, pede de novo
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState==="hidden") saiuEm=Date.now();
+    else if(saiuEm && Date.now()-saiuEm>60000) travarTela();
+  });
+  (async function(){
+    if(window.Android && Android.travaDisponivel){
+      travaModo = Android.travaDisponivel() ? "android" : "";
+    } else if(window.PublicKeyCredential && (location.protocol==="https:" || location.hostname==="localhost") &&
+              PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable){
+      try{ if(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) travaModo="web"; }catch(e){}
+    }
+    if(travaModo!=="web") document.documentElement.classList.remove("travado");
+    renderTrava();
+    if(travaModo==="web" && travaLigada()){
+      travarTela();
+      if(!ehIPhone) webDesbloquear(); // no iPhone precisa tocar no botão
+    }
+  })();
 
   // ---------- Carregar ----------
   try{

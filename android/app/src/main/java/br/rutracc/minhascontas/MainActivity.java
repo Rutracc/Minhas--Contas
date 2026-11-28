@@ -1,6 +1,11 @@
 package br.rutracc.minhascontas;
 
 import android.Manifest;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.CancellationSignal;
+import android.view.View;
+import org.json.JSONObject;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentUris;
@@ -35,6 +40,8 @@ public class MainActivity extends Activity {
     private static final int ESCOLHER_ARQUIVO = 1;
     private WebView web;
     private ValueCallback<Uri[]> retornoArquivo;
+    private long saiuEm = 0;
+    private boolean pedindo = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +77,80 @@ public class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Ponte(), "Android");
         web.loadUrl("file:///android_asset/www/index.html");
+
+        if (travaAtiva()) { web.setVisibility(View.INVISIBLE); pedirDigital(false); }
+    }
+
+    // ---------- Trava por digital ----------
+    private boolean travaAtiva() { return getSharedPreferences("config", MODE_PRIVATE).getBoolean("trava", false); }
+    private void salvarTrava(boolean v) { getSharedPreferences("config", MODE_PRIVATE).edit().putBoolean("trava", v).apply(); }
+
+    @Override
+    protected void onStop() { super.onStop(); if (!pedindo) saiuEm = System.currentTimeMillis(); }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        // Voltou depois de mais de 1 minuto fora: pede a digital de novo
+        if (travaAtiva() && !pedindo && saiuEm > 0 && System.currentTimeMillis() - saiuEm > 60000) {
+            web.setVisibility(View.INVISIBLE);
+            pedirDigital(false);
+        }
+    }
+
+    private void avisarPagina(boolean ok, String msg) {
+        web.evaluateJavascript("window.travaResultado&&travaResultado(" + ok + "," + JSONObject.quote(msg == null ? "" : msg) + ")", null);
+    }
+
+    /** ativando=true: o usuário está ligando a trava (não fecha o app se cancelar). */
+    private void pedirDigital(final boolean ativando) {
+        if (Build.VERSION.SDK_INT < 28) {
+            web.setVisibility(View.VISIBLE);
+            if (ativando) avisarPagina(false, "este Android é antigo demais para a trava por digital");
+            return;
+        }
+        pedindo = true;
+        BiometricPrompt.Builder b = new BiometricPrompt.Builder(this)
+                .setTitle("Minhas Contas")
+                .setSubtitle(ativando ? "Confirme sua digital para ligar a trava" : "Use sua digital para entrar");
+        if (Build.VERSION.SDK_INT >= 30) {
+            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+        } else if (Build.VERSION.SDK_INT == 29) {
+            b.setDeviceCredentialAllowed(true);
+        } else {
+            b.setNegativeButton("Cancelar", getMainExecutor(), (d, w) -> {
+                pedindo = false;
+                if (ativando) { web.setVisibility(View.VISIBLE); avisarPagina(false, "cancelado"); }
+                else finish();
+            });
+        }
+        b.build().authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                pedindo = false; saiuEm = 0;
+                web.setVisibility(View.VISIBLE);
+                if (ativando) { salvarTrava(true); avisarPagina(true, ""); }
+            }
+
+            @Override
+            public void onAuthenticationError(int codigo, CharSequence msg) {
+                pedindo = false;
+                boolean semDigital = codigo == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS
+                        || codigo == BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
+                        || codigo == BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE
+                        || (Build.VERSION.SDK_INT >= 29 && codigo == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL);
+                if (ativando) {
+                    web.setVisibility(View.VISIBLE);
+                    avisarPagina(false, semDigital ? "cadastre uma digital ou senha de tela nas configurações do celular" : String.valueOf(msg));
+                } else if (semDigital) {
+                    // Sem digital/senha cadastrada no celular: não deixa o usuário trancado do lado de fora
+                    web.setVisibility(View.VISIBLE);
+                } else {
+                    finish();
+                }
+            }
+        });
     }
 
     @Override
@@ -121,6 +202,18 @@ public class MainActivity extends Activity {
     }
 
     class Ponte {
+        @JavascriptInterface
+        public boolean travaDisponivel() { return Build.VERSION.SDK_INT >= 28; }
+
+        @JavascriptInterface
+        public boolean travaAtiva() { return MainActivity.this.travaAtiva(); }
+
+        @JavascriptInterface
+        public void ativarTrava() { runOnUiThread(() -> pedirDigital(true)); }
+
+        @JavascriptInterface
+        public void desativarTrava() { salvarTrava(false); }
+
         @JavascriptInterface
         public String salvarBackup(String texto) {
             try {
