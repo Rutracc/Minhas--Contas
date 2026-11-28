@@ -1,5 +1,7 @@
 plugins { id "com.android.application" }
 
+def numeroBuild = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
 android {
     namespace "br.rutracc.minhascontas"
     compileSdk 34
@@ -8,8 +10,8 @@ android {
         applicationId "br.rutracc.minhascontas"
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-        versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionCode = numeroBuild
+        versionName = "1.0." + numeroBuild
     }
 
     signingConfigs {
