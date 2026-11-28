@@ -165,6 +165,7 @@
       <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
     </div>
     <div class="status" id="tr-msg"></div>
+    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.11</div>
   </div>
 
   <div class="bk">
@@ -174,7 +175,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.10</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.11</div>
 </div>
 
 <div class="det" id="det">
@@ -968,8 +969,15 @@
     }
     if(travaModo==="web"){
       if(on){ try{ localStorage.removeItem(TRAVA_WEB_KEY); }catch(e){} trMsg("Trava desligada."); renderTrava(); return; }
+      trMsg("Abrindo o "+(ehIPhone?"Face ID":"desbloqueio")+"… (na janela do iPhone, toque em Continuar)");
+      var sinal=novoSinal(), esperando=true;
+      var limite=setTimeout(function(){
+        if(!esperando) return;
+        try{ if(pedidoWA) pedidoWA.abort(); }catch(e){}
+        trMsg("O iPhone não abriu o Face ID. Feche o app de vez (arraste para cima), abra de novo e toque na chave outra vez.");
+      }, 12000);
       try{
-        var cred=await navigator.credentials.create({signal:novoSinal(), publicKey:{
+        var cred=await navigator.credentials.create({signal:sinal, publicKey:{
           challenge:aleatorio(32),
           rp:{name:"Minhas Contas"},
           user:{id:aleatorio(16), name:"Minhas Contas", displayName:"Minhas Contas"},
@@ -977,10 +985,13 @@
           authenticatorSelection:{authenticatorAttachment:"platform", userVerification:"required", residentKey:"discouraged"},
           timeout:60000, attestation:"none"
         }});
+        esperando=false; clearTimeout(limite);
         localStorage.setItem(TRAVA_WEB_KEY, b64(cred.rawId));
         trMsg("Pronto: o app vai pedir "+(ehIPhone?"Face ID / Touch ID":"sua digital")+" ao abrir ✓");
       }catch(e){
+        esperando=false; clearTimeout(limite);
         var nome=(e&&e.name)||"";
+        if(nome==="AbortError"){ renderTrava(); return; }
         trMsg(nome==="NotAllowedError" ? "A trava não foi ligada (cancelado ou não autorizado). Toque na chave de novo e, na janela do iPhone, toque em Continuar." :
           "A trava não foi ligada ("+nome+": "+((e&&e.message)||"")+"). Me mande um print desta mensagem.");
       }
