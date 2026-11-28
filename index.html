@@ -8,7 +8,10 @@
 <title>Minhas Contas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Contas">
 <style>
   :root{--bg:#000000;--card:#000000;--ink:#ffffff;--mute:#9b9b9b;--line:#2a2a2a;--pri:#00e5ff;--pri2:#00b8cc;--on-pri:#000000;--red:#fb923c;--ok:#22c55e;color-scheme:dark}
   *{box-sizing:border-box}
@@ -90,6 +93,9 @@
 <body>
 <div class="wrap">
   <button type="button" id="instalar" style="display:none;width:100%;margin-bottom:12px;padding:14px;border-radius:12px;background:var(--pri);color:var(--on-pri);font-weight:800;font-size:16px">📲 Instalar app no celular</button>
+  <div id="dica-ios" style="display:none;border:1px solid var(--pri);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.45">
+    📲 <b>Instalar no iPhone:</b> toque em <b>Compartilhar</b> (o quadrado com a seta ↑ na barra do Safari) e depois em <b>Adicionar à Tela de Início</b>.
+  </div>
   <header>
     <div class="mes">
       <button class="nav" id="m-ant" type="button" aria-label="Mês anterior">‹</button>
@@ -637,6 +643,10 @@
   // App independente: dados ficam salvos neste celular
   soLocal("Salvo neste celular ✓");
   document.body.classList.add("app");
+  // iPhone/iPad no Safari: mostra como instalar
+  var ehIOS=/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  var instalado=(window.navigator.standalone===true) || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  if(ehIOS && !instalado) $("dica-ios").style.display="block";
   // Botão de instalar (Chrome/Android)
   var pedidoInstalar=null;
   window.addEventListener("beforeinstallprompt", function(e){
