@@ -169,6 +169,9 @@
     background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.05));border:1px solid var(--borda);
     -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1.5px 0 var(--luz),0 12px 40px rgba(0,229,255,.25)}
   .trava button{padding:15px 34px}
+  .ou{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 2px 10px}
+  .ou::before,.ou::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.14)}
+  #g-wrap{display:flex;justify-content:center;min-height:44px}
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
     .card{background:#12181a}.sheet{background:#0d1214}header{background:#0a5560}}
 </style>
@@ -217,6 +220,9 @@
         <button class="b-sec" id="s-criar" type="button">Criar conta</button>
         <button class="b-ok" id="s-entrar" type="button">Entrar</button>
       </div>
+      <div class="ou">ou</div>
+      <div id="g-wrap"><div id="g-btn"></div><button class="b-sec" id="g-app" type="button" style="display:none;width:100%;padding:12px">Entrar com Google</button></div>
+      <div class="nota" id="g-dica" style="margin:8px 2px 0"></div>
       <button class="link" id="s-esqueci" type="button" style="color:var(--mute);margin-top:6px">Esqueci a senha</button>
     </div>
     <div id="sync-on" style="display:none">
@@ -237,7 +243,7 @@
       <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
     </div>
     <div class="status" id="tr-msg"></div>
-    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.14</div>
+    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.15</div>
   </div>
 
   <div class="bk">
@@ -247,7 +253,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.14</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.15</div>
 </div>
 
 <div class="det" id="det">
@@ -977,6 +983,44 @@
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") sincronizar(); });
   window.addEventListener("online", function(){ sincronizar(); });
   setInterval(function(){ if(document.visibilityState==="visible") sincronizar(); }, 30000);
+
+  // ---------- Entrar com Google ----------
+  var GOOGLE_CLIENT_ID="353253958164-bm3njqcamn3jbi57gmbsubm8sbslijsp.apps.googleusercontent.com";
+  var gCarregado=false;
+  function noApp(){ return typeof Android!=="undefined"; }
+  async function loginGoogle(resp){
+    if(!resp||!resp.credential){ syncMsg("O Google não devolveu o login. Tente de novo."); return; }
+    syncMsg("Entrando com o Google…");
+    try{
+      var j=await chamarAuth("signInWithIdp",{postBody:"id_token="+resp.credential+"&providerId=google.com",
+        requestUri:location.origin, returnIdpCredential:true, returnSecureToken:true});
+      guardarSessao(j, j.email);
+      syncMsg(""); renderSync(); await sincronizar();
+    }catch(e){
+      var m=String(e.message||e);
+      if(/OPERATION_NOT_ALLOWED/.test(m)) syncMsg("O login com Google não está ativado no Firebase.");
+      else if(/INVALID_IDP_RESPONSE|audience/i.test(m)) syncMsg("O Firebase não aceitou o login do Google ("+m+").");
+      else syncMsg(erroTxt(m));
+    }
+  }
+  function iniciarGoogle(){
+    if(gCarregado) return; gCarregado=true;
+    if(noApp()){
+      var b=$("g-app"); b.style.display="block";
+      b.onclick=function(){ syncMsg("No app do Android o Google bloqueia esse login. Use o app no iPhone/navegador, ou entre com e-mail e senha."); };
+      return;
+    }
+    var sc=document.createElement("script"); sc.src="https://accounts.google.com/gsi/client"; sc.async=true;
+    sc.onload=function(){
+      try{
+        google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID, callback:loginGoogle, use_fedcm_for_prompt:false});
+        google.accounts.id.renderButton($("g-btn"),{theme:"filled_black",shape:"pill",size:"large",text:"continue_with",locale:"pt-BR",width:280});
+      }catch(e){ $("g-dica").textContent="Não deu para carregar o botão do Google."; }
+    };
+    sc.onerror=function(){ $("g-wrap").style.display="none"; $("g-dica").textContent="Sem internet para carregar o login com Google."; };
+    document.head.appendChild(sc);
+  }
+  iniciarGoogle();
 
   // ---------- Trava por digital / Face ID ----------
   var TRAVA_WEB_KEY="minhas-contas-trava-web";   // trava ligada (guarda a chave usada)

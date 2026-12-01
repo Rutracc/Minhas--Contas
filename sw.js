@@ -1,5 +1,5 @@
 // Guarda o app no celular para abrir mesmo sem internet
-const CACHE = "minhas-contas-v13";
+const CACHE = "minhas-contas-v14";
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting()));
