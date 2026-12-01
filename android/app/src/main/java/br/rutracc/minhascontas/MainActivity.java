@@ -1,6 +1,16 @@
 package br.rutracc.minhascontas;
 
 import android.Manifest;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import java.util.concurrent.Executor;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.CancellationSignal;
@@ -86,6 +96,50 @@ public class MainActivity extends Activity {
 
         if (travaAtiva()) { web.setVisibility(View.INVISIBLE); pedirDigital(false); }
         tratarLink(getIntent());
+    }
+
+    // ---------- Login com Google dentro do app (Credential Manager) ----------
+    private static final String WEB_CLIENT_ID = "353253958164-bm3njqcamn3jbi57gmbsubm8sbslijsp.apps.googleusercontent.com";
+
+    private void jsGoogle(String funcao, String valor) {
+        final String js = "window." + funcao + "&&window." + funcao + "(" + JSONObject.quote(valor) + ")";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    private void iniciarGoogle() {
+        try {
+            GetGoogleIdOption opcao = new GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(WEB_CLIENT_ID)
+                .build();
+            GetCredentialRequest pedido = new GetCredentialRequest.Builder().addCredentialOption(opcao).build();
+            CredentialManager cm = CredentialManager.create(this);
+            Executor ex = new Executor() { public void execute(Runnable r) { runOnUiThread(r); } };
+            cm.getCredentialAsync(this, pedido, (CancellationSignal) null, ex,
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse r) {
+                        try {
+                            Credential c = r.getCredential();
+                            if (c instanceof CustomCredential
+                                    && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                GoogleIdTokenCredential g = GoogleIdTokenCredential.createFrom(((CustomCredential) c).getData());
+                                jsGoogle("googleToken", g.getIdToken());
+                            } else {
+                                jsGoogle("googleErro", "tipo inesperado");
+                            }
+                        } catch (Exception e) {
+                            jsGoogle("googleErro", String.valueOf(e));
+                        }
+                    }
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        jsGoogle("googleErro", e.getClass().getSimpleName() + ": " + e.getMessage());
+                    }
+                });
+        } catch (Exception e) {
+            jsGoogle("googleErro", String.valueOf(e));
+        }
     }
 
     // ---------- Volta do login com Google (feito no navegador) ----------
@@ -238,6 +292,9 @@ public class MainActivity extends Activity {
     }
 
     class Ponte {
+        @JavascriptInterface
+        public void loginGoogle() { runOnUiThread(() -> iniciarGoogle()); }
+
         @JavascriptInterface
         public void abrirNavegador(String url) {
             try {

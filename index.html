@@ -243,7 +243,7 @@
       <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
     </div>
     <div class="status" id="tr-msg"></div>
-    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.17</div>
+    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.18</div>
   </div>
 
   <div class="bk">
@@ -253,7 +253,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.17</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.18</div>
 </div>
 
 <div class="det" id="det">
@@ -989,9 +989,49 @@
   function noApp(){ return typeof Android!=="undefined"; }
   $("g-btn").style.display="none";
   var gb=$("g-app"); gb.style.display="block"; gb.textContent="Continuar com Google";
+  var FB_AUTH="minhas-contas-163dd.firebaseapp.com";
+  async function entrarComToken(tok){
+    syncMsg("Entrando com o Google…");
+    try{
+      var j=await chamarAuth("signInWithIdp",{postBody:"id_token="+tok+"&providerId=google.com",
+        requestUri:"http://localhost", returnIdpCredential:true, returnSecureToken:true});
+      guardarSessao(j, j.email); syncMsg(""); renderSync(); await sincronizar();
+    }catch(e){
+      var m=String(e.message||e);
+      if(/OPERATION_NOT_ALLOWED/.test(m)) syncMsg("O login com Google não está ativado no Firebase.");
+      else syncMsg("O Firebase não aceitou o login do Google ("+m+").");
+    }
+  }
+  window.googleToken=function(t){ entrarComToken(t); };
+  window.googleErro=function(m){
+    m=String(m||"");
+    if(/Cancel/i.test(m)) syncMsg("Login cancelado.");
+    else if(/NoCredential/i.test(m)) syncMsg("O Android não achou conta Google para entrar. Se você tem conta no celular, falta cadastrar o app no Firebase (SHA-1).");
+    else syncMsg("Não deu para entrar com o Google: "+m);
+  };
+  async function googleNaPagina(){
+    syncMsg("Abrindo o Google…");
+    try{
+      var A=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
+      var B=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js");
+      var app=A.initializeApp({apiKey:FB.apiKey, authDomain:FB_AUTH, projectId:FB.projectId});
+      var au=B.getAuth(app);
+      var r=await B.signInWithPopup(au, new B.GoogleAuthProvider());
+      var refresh=r.user.refreshToken, email=r.user.email||"";
+      try{ await B.signOut(au); }catch(e){}
+      await window.googleVoltou(refresh,email);
+    }catch(e){
+      var c=String(e&&e.code||e);
+      if(/popup-closed|cancelled/.test(c)) syncMsg("Login cancelado.");
+      else if(/popup-blocked/.test(c)) location.href=location.href.replace(/[#?].*$/,"").replace(/[^/]*$/,"")+"entrar.html";
+      else if(/unauthorized-domain/.test(c)) syncMsg("Este endereço não está autorizado no Firebase.");
+      else syncMsg("Não deu para entrar com o Google: "+c);
+    }
+  }
   gb.onclick=function(){
-    if(noApp() && Android.abrirNavegador){ syncMsg("Conclua o login no navegador e volte ao app."); Android.abrirNavegador(SITE_URL+"entrar.html?app=1"); }
-    else location.href=location.href.replace(/[#?].*$/,"").replace(/[^/]*$/,"")+"entrar.html";
+    if(noApp() && Android.loginGoogle){ syncMsg("Abrindo o Google…"); Android.loginGoogle(); }
+    else if(noApp() && Android.abrirNavegador){ Android.abrirNavegador(SITE_URL+"entrar.html?app=1"); }
+    else googleNaPagina();
   };
   // volta do login: no app vem pelo link minhascontas://login; no iPhone/navegador vem em #g=
   window.googleVoltou=async function(refresh,email){
