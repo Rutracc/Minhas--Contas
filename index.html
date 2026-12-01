@@ -101,6 +101,76 @@
   .seg button[aria-checked="true"]{background:var(--pri);color:var(--on-pri)}
   .dica{font-size:12px;color:var(--mute);margin:6px 2px 0}
   .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--ink);margin-right:4px;vertical-align:1px}
+  /* ===== Liquid Glass ===== */
+  :root{--glass:rgba(255,255,255,.07);--glass2:rgba(255,255,255,.12);--borda:rgba(255,255,255,.16);--luz:rgba(255,255,255,.55);--line:rgba(255,255,255,.12);--bg:#000;--card:rgba(255,255,255,.07);--r:26px;--blur:blur(28px) saturate(190%)}
+  html{background:#000}
+  body{background:
+    radial-gradient(60% 38% at 12% 2%,rgba(0,229,255,.30),transparent 70%),
+    radial-gradient(55% 34% at 100% 30%,rgba(120,80,255,.20),transparent 70%),
+    radial-gradient(70% 40% at 0% 100%,rgba(0,229,255,.16),transparent 70%),#000;
+    background-attachment:fixed;min-height:100vh}
+  .wrap{padding-top:18px}
+  header,.card,.sheet,#dica-ios{
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+    border:1px solid var(--borda);border-radius:var(--r);
+    box-shadow:inset 0 1.5px 0 var(--luz),inset 0 -1px 0 rgba(255,255,255,.06),0 10px 34px rgba(0,0,0,.55)}
+  .card{background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.04) 55%,rgba(255,255,255,.06));padding:16px}
+  header{position:relative;overflow:hidden;color:#fff;padding:20px 18px 18px;
+    background:linear-gradient(150deg,rgba(0,229,255,.42),rgba(0,140,170,.20) 55%,rgba(0,229,255,.28));
+    border-color:rgba(120,240,255,.38)}
+  header::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:radial-gradient(120% 70% at 20% -10%,rgba(255,255,255,.38),transparent 60%)}
+  header>*{position:relative}
+  .total{text-shadow:0 2px 18px rgba(0,229,255,.55)}
+  .nav{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:99px;color:#fff;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+  .voltar{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:99px;padding:7px 14px;color:#fff;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  input.f,textarea.f{background:rgba(255,255,255,.07);border:1px solid var(--borda);border-radius:16px;padding:13px 14px;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 3px rgba(0,0,0,.45)}
+  input.f:focus,textarea.f:focus{outline:0;border-color:rgba(0,229,255,.8);box-shadow:0 0 0 3px rgba(0,229,255,.22),inset 0 1px 3px rgba(0,0,0,.4)}
+  button{transition:transform .12s,filter .12s}
+  button:active{transform:scale(.97);filter:brightness(1.15)}
+  .add,.b-ok,.empty button,#instalar,.trava button{
+    background:linear-gradient(180deg,rgba(90,240,255,.95),rgba(0,200,225,.88));color:#001418;border-radius:99px;
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),0 6px 22px rgba(0,229,255,.35)}
+  .b-sec,.bk button,.bk-l{background:rgba(255,255,255,.09);color:var(--ink);border:1px solid var(--borda);border-radius:99px;
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+  .bk button,.bk-l{color:#cfd8dc}
+  .b-del{border-radius:99px}
+  #sync-banner{border-radius:99px;background:rgba(0,229,255,.12);border:1px solid rgba(0,229,255,.55);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  #dica-ios{background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.4)}
+  li{border-bottom:1px solid rgba(255,255,255,.08);padding:12px 2px}
+  .chk{border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+  li.pago .chk{background:linear-gradient(180deg,#4ade80,#16a34a);border-color:rgba(255,255,255,.4);box-shadow:0 0 14px rgba(34,197,94,.55),inset 0 1px 0 rgba(255,255,255,.5)}
+  .barra{background:rgba(255,255,255,.12);height:6px;border-radius:99px}
+  .barra i{background:linear-gradient(90deg,#00e5ff,#7dfbff);border-radius:99px;box-shadow:0 0 10px rgba(0,229,255,.7)}
+  .seg{background:rgba(255,255,255,.07);border:1px solid var(--borda);border-radius:99px;padding:4px;
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+  .seg button{border-radius:99px}
+  .seg button[aria-checked="true"]{background:linear-gradient(180deg,rgba(90,240,255,.95),rgba(0,200,225,.85));color:#001418;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 3px 12px rgba(0,229,255,.35)}
+  .sw{background:rgba(255,255,255,.14);border:1px solid var(--borda);width:54px;height:32px;box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+  .sw::after{top:3px;left:3px;width:24px;height:24px;background:linear-gradient(180deg,#fff,#dfe7ea);box-shadow:0 2px 6px rgba(0,0,0,.5);transition:left .2s cubic-bezier(.3,1.4,.5,1)}
+  .sw[aria-checked="true"]{background:linear-gradient(180deg,rgba(90,240,255,.95),rgba(0,200,225,.85))}
+  .sw[aria-checked="true"]::after{left:25px;background:linear-gradient(180deg,#fff,#dfe7ea)}
+  .tag{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18)}
+  .ov{background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .sheet{background:linear-gradient(170deg,rgba(40,48,52,.78),rgba(14,18,20,.86));border-radius:30px 30px 0 0;border-bottom:0}
+  .det{background:
+    radial-gradient(60% 38% at 12% 2%,rgba(0,229,255,.30),transparent 70%),
+    radial-gradient(55% 34% at 100% 30%,rgba(120,80,255,.20),transparent 70%),
+    radial-gradient(70% 40% at 0% 100%,rgba(0,229,255,.16),transparent 70%),#000}
+  .trava{background:
+    radial-gradient(70% 45% at 50% 20%,rgba(0,229,255,.32),transparent 70%),
+    radial-gradient(60% 40% at 80% 90%,rgba(120,80,255,.22),transparent 70%),#000}
+  .trava .cad{width:104px;height:104px;border-radius:32px;display:grid;place-items:center;font-size:48px;
+    background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.05));border:1px solid var(--borda);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1.5px 0 var(--luz),0 12px 40px rgba(0,229,255,.25)}
+  .trava button{padding:15px 34px}
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    .card{background:#12181a}.sheet{background:#0d1214}header{background:#0a5560}}
 </style>
 </head>
 <body>
@@ -167,7 +237,7 @@
       <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
     </div>
     <div class="status" id="tr-msg"></div>
-    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.13</div>
+    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.14</div>
   </div>
 
   <div class="bk">
@@ -177,7 +247,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.13</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.14</div>
 </div>
 
 <div class="det" id="det">
