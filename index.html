@@ -172,6 +172,11 @@
   .ou{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 2px 10px}
   .ou::before,.ou::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.14)}
   #g-wrap{display:flex;justify-content:center;min-height:44px}
+  .senha-w{position:relative}
+  .senha-w input.f{padding-right:52px}
+  .olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:99px;background:transparent;color:var(--mute);font-size:20px;padding:0;display:grid;place-items:center}
+  .olho[aria-pressed="true"]{color:var(--pri);text-shadow:0 0 10px rgba(0,229,255,.7)}
+  .olho:active{transform:translateY(-50%) scale(.92)}
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
     .card{background:#12181a}.sheet{background:#0d1214}header{background:#0a5560}}
 </style>
@@ -214,7 +219,7 @@
       <div class="nota" style="margin:0 2px 10px">Entre com e-mail e senha. Use o mesmo login no Android e no iPhone para ver as mesmas contas nos dois.</div>
       <div style="display:grid;gap:8px">
         <input class="f" id="s-email" type="email" placeholder="E-mail" autocomplete="email" autocapitalize="off">
-        <input class="f" id="s-senha" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password">
+        <div class="senha-w"><input class="f" id="s-senha" type="password" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password"><button type="button" id="s-olho" class="olho" aria-label="Mostrar senha" aria-pressed="false">👁</button></div>
       </div>
       <div class="btns" style="margin-top:8px">
         <button class="b-sec" id="s-criar" type="button">Criar conta</button>
@@ -243,7 +248,7 @@
       <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
     </div>
     <div class="status" id="tr-msg"></div>
-    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.18</div>
+    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.19</div>
   </div>
 
   <div class="bk">
@@ -253,7 +258,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.18</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.19</div>
 </div>
 
 <div class="det" id="det">
@@ -966,6 +971,13 @@
       syncMsg(""); renderSync(); await sincronizar();
     }catch(e){ syncMsg(erroTxt(e.message)); }
   }
+  $("s-olho").onclick=function(){
+    var i=$("s-senha"), ver=i.type==="password";
+    i.type=ver?"text":"password";
+    this.setAttribute("aria-pressed",ver?"true":"false");
+    this.setAttribute("aria-label",ver?"Esconder senha":"Mostrar senha");
+    this.textContent=ver?"🙈":"👁";
+  };
   $("s-entrar").onclick=function(){ entrar(false); };
   $("s-criar").onclick=function(){ entrar(true); };
   $("s-esqueci").onclick=async function(){
