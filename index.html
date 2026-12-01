@@ -222,6 +222,7 @@
       </div>
       <div class="ou">ou</div>
       <div id="g-wrap"><div id="g-btn"></div><button class="b-sec" id="g-app" type="button" style="display:none;width:100%;padding:12px">Entrar com Google</button></div>
+      <a id="g-voltar" class="add" style="display:none;text-align:center;text-decoration:none;margin-top:10px;padding:13px;border-radius:99px" href="#">Voltar para o app</a>
       <div class="nota" id="g-dica" style="margin:8px 2px 0"></div>
       <button class="link" id="s-esqueci" type="button" style="color:var(--mute);margin-top:6px">Esqueci a senha</button>
     </div>
@@ -243,7 +244,7 @@
       <button class="sw" id="tr-sw" type="button" role="switch" aria-checked="false" aria-label="Ligar ou desligar a trava"></button>
     </div>
     <div class="status" id="tr-msg"></div>
-    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.15</div>
+    <div class="nota" style="opacity:.5;margin:6px 2px 0">versão 1.0.16</div>
   </div>
 
   <div class="bk">
@@ -253,7 +254,7 @@
     <label class="so-app bk-l">Restaurar backup<input type="file" id="bk-arq" accept=".json,application/json" hidden></label>
   </div>
   <div class="status" id="bk-msg"></div>
-  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.15</div>
+  <div class="status" style="opacity:.5;margin-top:14px">Minhas Contas · versão 1.0.16</div>
 </div>
 
 <div class="det" id="det">
@@ -986,6 +987,8 @@
 
   // ---------- Entrar com Google ----------
   var GOOGLE_CLIENT_ID="353253958164-bm3njqcamn3jbi57gmbsubm8sbslijsp.apps.googleusercontent.com";
+  var SITE_URL="https://rutracc.github.io/Minhas--Contas/";
+  var modoAppLogin=/[?&]appLogin=1/.test(location.search) && !(typeof Android!=="undefined");
   var gCarregado=false;
   function noApp(){ return typeof Android!=="undefined"; }
   async function loginGoogle(resp){
@@ -994,6 +997,11 @@
     try{
       var j=await chamarAuth("signInWithIdp",{postBody:"id_token="+resp.credential+"&providerId=google.com",
         requestUri:location.origin, returnIdpCredential:true, returnSecureToken:true});
+      if(modoAppLogin){
+        var dl="minhascontas://login?r="+encodeURIComponent(j.refreshToken)+"&e="+encodeURIComponent(j.email||"");
+        $("g-voltar").href=dl; $("g-voltar").style.display="block";
+        syncMsg("Pronto! Toque em \"Voltar para o app\"."); location.href=dl; return;
+      }
       guardarSessao(j, j.email);
       syncMsg(""); renderSync(); await sincronizar();
     }catch(e){
@@ -1007,7 +1015,7 @@
     if(gCarregado) return; gCarregado=true;
     if(noApp()){
       var b=$("g-app"); b.style.display="block";
-      b.onclick=function(){ syncMsg("No app do Android o Google bloqueia esse login. Use o app no iPhone/navegador, ou entre com e-mail e senha."); };
+      b.onclick=function(){ syncMsg("Abrindo o Google no navegador…"); Android.abrirNavegador(SITE_URL+"?appLogin=1"); };
       return;
     }
     var sc=document.createElement("script"); sc.src="https://accounts.google.com/gsi/client"; sc.async=true;
@@ -1020,7 +1028,17 @@
     sc.onerror=function(){ $("g-wrap").style.display="none"; $("g-dica").textContent="Sem internet para carregar o login com Google."; };
     document.head.appendChild(sc);
   }
+  window.googleVoltou=async function(refresh,email){
+    syncMsg("Entrando com o Google…");
+    try{
+      auth={uid:"",email:email||"",token:"",refresh:refresh,expira:0};
+      var t=await tokenValido();   // troca o refresh por um token e descobre o uid
+      if(email) auth.email=email; salvarAuth();
+      syncMsg(""); renderSync(); await sincronizar();
+    }catch(e){ auth=null; salvarAuth(); renderSync(); syncMsg(erroTxt(e.message)); }
+  };
   iniciarGoogle();
+  if(modoAppLogin) setTimeout(function(){ $("sync").scrollIntoView(); syncMsg("Entre com o Google para voltar ao app."); },300);
 
   // ---------- Trava por digital / Face ID ----------
   var TRAVA_WEB_KEY="minhas-contas-trava-web";   // trava ligada (guarda a chave usada)

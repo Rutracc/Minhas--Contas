@@ -60,7 +60,10 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
 
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) { entregarLogin(); }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
@@ -82,6 +85,36 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/www/index.html");
 
         if (travaAtiva()) { web.setVisibility(View.INVISIBLE); pedirDigital(false); }
+        tratarLink(getIntent());
+    }
+
+    // ---------- Volta do login com Google (feito no navegador) ----------
+    private String loginPendente = null;
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        tratarLink(intent);
+        entregarLogin();
+    }
+
+    private void tratarLink(Intent i) {
+        if (i == null) return;
+        Uri u = i.getData();
+        if (u == null || !"minhascontas".equals(u.getScheme())) return;
+        String r = u.getQueryParameter("r");
+        String e = u.getQueryParameter("e");
+        if (r == null || r.isEmpty()) return;
+        loginPendente = "window.googleVoltou&&window.googleVoltou(" + JSONObject.quote(r) + "," + JSONObject.quote(e == null ? "" : e) + ")";
+        i.setData(null);
+    }
+
+    private void entregarLogin() {
+        if (loginPendente == null || web == null) return;
+        String js = loginPendente;
+        loginPendente = null;
+        web.evaluateJavascript(js, null);
     }
 
     // ---------- Trava por digital ----------
@@ -205,6 +238,15 @@ public class MainActivity extends Activity {
     }
 
     class Ponte {
+        @JavascriptInterface
+        public void abrirNavegador(String url) {
+            try {
+                Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                it.addCategory(Intent.CATEGORY_BROWSABLE);
+                startActivity(it);
+            } catch (Exception e) { }
+        }
+
         @JavascriptInterface
         public boolean travaDisponivel() { return Build.VERSION.SDK_INT >= 28; }
 
